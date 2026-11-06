@@ -28,6 +28,7 @@ func (h *Handler) SetupRoutes(router fiber.Router) {
 	webhooks.Post("/inventory_levels/update", h.withDedupe("inventory_levels/update", h.HandleInventoryUpdate))
 	webhooks.Post("/fulfillments/create", h.withDedupe("fulfillments/create", h.HandleFulfillment))
 	webhooks.Post("/fulfillments/update", h.withDedupe("fulfillments/update", h.HandleFulfillment))
+	webhooks.Post("/orders/edited", h.withDedupe("orders/edited", h.HandleOrderEdited))
 	webhooks.Post("/products/delete", h.withDedupe("products/delete", h.HandleProductDelete))
 }
 
@@ -177,6 +178,25 @@ func (h *Handler) HandleProductDelete(c *fiber.Ctx) error {
 
 	if err := h.service.HandleProductDelete(c.Context(), payload); err != nil {
 		return response.Error(c, err)
+	}
+	return c.SendStatus(fiber.StatusOK)
+}
+
+// @Summary Handle Shopify Order Edited Webhook
+// @Description Links product lines a manual Shopify order edit added to the pre-order items they bill.
+// @Tags Webhooks
+// @Accept json
+// @Success 200 "OK"
+// @Router /webhooks/shopify/orders/edited [post]
+func (h *Handler) HandleOrderEdited(c *fiber.Ctx) error {
+	var payload ShopifyOrderEditedWebhook
+	if err := json.Unmarshal(c.Body(), &payload); err != nil {
+		slog.ErrorContext(c.Context(), "Failed to parse orders/edited webhook", slog.Any("error", err))
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid payload"})
+	}
+	if err := h.service.HandleOrderEdited(c.Context(), payload); err != nil {
+		slog.ErrorContext(c.Context(), "Failed to process orders/edited webhook", slog.Any("error", err))
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Internal server error"})
 	}
 	return c.SendStatus(fiber.StatusOK)
 }

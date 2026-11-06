@@ -209,6 +209,10 @@ func (m *mockShopifyInventoryClient) CreateFulfillment(context.Context, string) 
 	return nil
 }
 
+func (m *mockShopifyInventoryClient) FetchOrderFulfillments(context.Context, string) ([]shopify.OrderFulfillmentData, error) {
+	return nil, nil
+}
+
 func (m *mockShopifyInventoryClient) FetchFulfillmentOrders(context.Context, string) ([]shopify.FulfillmentOrderData, error) {
 	return nil, nil
 }

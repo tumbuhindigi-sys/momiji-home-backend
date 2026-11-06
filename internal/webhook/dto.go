@@ -76,3 +76,11 @@ type ShopifyFulfillmentWebhook struct {
 type ShopifyProductDeleteWebhook struct {
 	ID int64 `json:"id"`
 }
+
+// ShopifyOrderEditedWebhook is the orders/edited payload; only the order ID is used.
+type ShopifyOrderEditedWebhook struct {
+	OrderEdit struct {
+		ID      int64 `json:"id"`
+		OrderID int64 `json:"order_id"`
+	} `json:"order_edit"`
+}

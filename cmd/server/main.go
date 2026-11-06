@@ -180,6 +180,11 @@ func main() {
 			setter.SetOrderEditor(editor)
 		}
 	}
+	if reader, ok := shopifyClient.(shopify.OrderReader); ok {
+		if setter, ok := orderService.(interface{ SetOrderReader(shopify.OrderReader) }); ok {
+			setter.SetOrderReader(reader)
+		}
+	}
 	log.Info("Pre-order balance billing", slog.String("method", cfg.Preorder.BalanceMethod))
 	dashboardService := dashboard.NewDashboardService(dashboardStore)
 	settingsService := settings.NewSettingsService(settingsStore)
@@ -216,6 +221,9 @@ func main() {
 	productHandler.SetupRoutes(api)
 
 	orderHandler := order.NewOrderHandler(orderService, cfg.Auth.Secret)
+	if resyncer, ok := webhookService.(order.FulfillmentResyncer); ok {
+		orderHandler.SetFulfillmentResyncer(resyncer)
+	}
 	orderHandler.SetupRoutes(api)
 
 	preorderHandler := preorder.NewPreorderHandler(preorderService, cfg.Auth.Secret)

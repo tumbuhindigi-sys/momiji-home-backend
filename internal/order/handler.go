@@ -11,10 +11,16 @@ import (
 type Handler struct {
 	service   OrderService
 	jwtSecret string
+	resyncer  FulfillmentResyncer
 }
 
 func NewOrderHandler(service OrderService, jwtSecret string) *Handler {
 	return &Handler{service: service, jwtSecret: jwtSecret}
+}
+
+// SetFulfillmentResyncer enables POST /orders/:id/fulfillments/sync.
+func (h *Handler) SetFulfillmentResyncer(r FulfillmentResyncer) {
+	h.resyncer = r
 }
 
 func (h *Handler) SetupRoutes(router fiber.Router) {
@@ -30,12 +36,14 @@ func (h *Handler) SetupRoutes(router fiber.Router) {
 	adminGrp.Get("/export", h.ExportOrders)
 	adminGrp.Get("/drafts", h.ListWebsiteDraftOrders)
 	adminGrp.Get("/drafts/detail", h.GetWebsiteDraftOrder)
+	adminGrp.Post("/sync", h.SyncOrdersFromShopify)
 	adminGrp.Post("/:id/preorder/calculate-shipping", h.CalculatePreorderShipping)
 	adminGrp.Put("/:id/preorder/shipping", h.UpdatePreorderShipping)
 	adminGrp.Post("/:id/preorder/request-second-payment", h.RequestSecondPayment)
 	adminGrp.Post("/:id/preorder/resend-second-payment", h.ResendSecondPaymentInvoice)
 	adminGrp.Post("/:id/fulfillments", h.CreateFulfillment)
 	adminGrp.Post("/:id/fulfillments/:fulfillmentId/delivered", h.MarkFulfillmentDelivered)
+	adminGrp.Post("/:id/fulfillments/sync", h.SyncFulfillmentsFromShopify)
 
 	// List Orders (Auth Only)
 	authGrp := group.Group("/")
@@ -349,6 +357,21 @@ func (h *Handler) ListWebsiteDraftOrders(c *fiber.Ctx) error {
 	return response.Success(c, fiber.StatusOK, "Draft orders retrieved", res)
 }
 
+// SyncOrdersFromShopify godoc
+// @Summary Update website orders from Shopify: totals, payment status and product titles (Admin only)
+// @Tags Order
+// @Produce json
+// @Security BearerAuth
+// @Success 200 {object} response.Envelope{data=OrderSyncResultDTO}
+// @Router /orders/sync [post]
+func (h *Handler) SyncOrdersFromShopify(c *fiber.Ctx) error {
+	res, err := h.service.SyncOrdersFromShopify(c.Context())
+	if err != nil {
+		return response.Error(c, err)
+	}
+	return response.Success(c, fiber.StatusOK, "Orders synced from Shopify", res)
+}
+
 // GetWebsiteDraftOrder godoc
 // @Summary Get one website draft order (Admin only)
 // @Tags Order
@@ -481,4 +504,27 @@ func (h *Handler) MarkFulfillmentDelivered(c *fiber.Ctx) error {
 		return response.Error(c, err)
 	}
 	return response.Success(c, fiber.StatusOK, "Fulfillment marked as delivered", nil)
+}
+
+// SyncFulfillmentsFromShopify godoc
+// @Summary Pull every Shopify fulfillment of an order and record the missing ones
+// @Description Re-reads the order's fulfillments (tracking numbers) from Shopify and applies any the webhook missed. Safe to call repeatedly.
+// @Tags Order
+// @Produce json
+// @Security BearerAuth
+// @Param id path string true "Order ID"
+// @Success 200 {object} response.Response{data=FulfillmentSyncResult}
+// @Failure 400 {object} response.Response
+// @Failure 404 {object} response.Response
+// @Failure 502 {object} response.Response
+// @Router /orders/{id}/fulfillments/sync [post]
+func (h *Handler) SyncFulfillmentsFromShopify(c *fiber.Ctx) error {
+	if h.resyncer == nil {
+		return response.Error(c, apierror.ErrInternal)
+	}
+	res, err := h.resyncer.SyncOrderFulfillments(c.Context(), c.Params("id"))
+	if err != nil {
+		return response.Error(c, err)
+	}
+	return response.Success(c, fiber.StatusOK, "Fulfillments synced from Shopify", res)
 }

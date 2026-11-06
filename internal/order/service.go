@@ -45,6 +45,7 @@ type OrderService interface {
 	ResendSecondPaymentInvoice(ctx context.Context, userID, orderID string, req RequestSecondPaymentRequest) error
 	ListWebsiteDraftOrders(ctx context.Context) ([]WebsiteDraftOrderDTO, error)
 	GetWebsiteDraftOrder(ctx context.Context, id string) (*WebsiteDraftOrderDetailDTO, error)
+	SyncOrdersFromShopify(ctx context.Context) (*OrderSyncResultDTO, error)
 }
 
 type service struct {
@@ -63,6 +64,9 @@ type service struct {
 	// Pre-order balances billed by editing the deposit order; nil editor = draft invoices.
 	orderEditor  shopify.OrderEditor
 	orderEditCfg OrderEditBalanceConfig
+
+	// Reads orders back from Shopify for the admin order sync; nil = sync unavailable.
+	orderReader shopify.OrderReader
 }
 
 type BatchAllocationService interface {

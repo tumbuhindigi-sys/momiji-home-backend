@@ -557,6 +557,10 @@ func (m *MockShopifyClient) CreateFulfillment(ctx context.Context, shopifyOrderI
 	return nil
 }
 
+func (m *MockShopifyClient) FetchOrderFulfillments(ctx context.Context, shopifyOrderID string) ([]shopify.OrderFulfillmentData, error) {
+	return nil, nil
+}
+
 func (m *MockShopifyClient) FetchFulfillmentOrders(ctx context.Context, shopifyOrderID string) ([]shopify.FulfillmentOrderData, error) {
 	return nil, nil
 }
@@ -717,6 +721,10 @@ func (m *MockShopifyClientFunc) GetVariantsInventory(ctx context.Context, varian
 
 func (m *MockShopifyClientFunc) CreateFulfillment(ctx context.Context, shopifyOrderID string) error {
 	return nil
+}
+
+func (m *MockShopifyClientFunc) FetchOrderFulfillments(ctx context.Context, shopifyOrderID string) ([]shopify.OrderFulfillmentData, error) {
+	return nil, nil
 }
 
 func (m *MockShopifyClientFunc) FetchFulfillmentOrders(ctx context.Context, shopifyOrderID string) ([]shopify.FulfillmentOrderData, error) {

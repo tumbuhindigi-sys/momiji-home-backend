@@ -89,6 +89,10 @@ func (c *failingShopClient) GetVariantsInventory(context.Context, []string) (map
 
 func (c *failingShopClient) CreateFulfillment(context.Context, string) error { return nil }
 
+func (c *failingShopClient) FetchOrderFulfillments(context.Context, string) ([]shopify.OrderFulfillmentData, error) {
+	return nil, nil
+}
+
 func (c *failingShopClient) FetchFulfillmentOrders(context.Context, string) ([]shopify.FulfillmentOrderData, error) {
 	return nil, nil
 }
@@ -128,6 +132,10 @@ func (c *recordingShopClient) GetVariantsInventory(context.Context, []string) (m
 }
 
 func (c *recordingShopClient) CreateFulfillment(context.Context, string) error { return nil }
+
+func (c *recordingShopClient) FetchOrderFulfillments(context.Context, string) ([]shopify.OrderFulfillmentData, error) {
+	return nil, nil
+}
 
 func (c *recordingShopClient) FetchFulfillmentOrders(context.Context, string) ([]shopify.FulfillmentOrderData, error) {
 	return nil, nil

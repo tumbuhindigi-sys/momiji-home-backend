@@ -83,6 +83,22 @@ type WebsiteDraftOrderDetailDTO struct {
 	LineItems       []WebsiteDraftLineItemDTO `json:"line_items"`
 }
 
+type OrderSyncResultDTO struct {
+	Checked int `json:"checked"`
+	Updated int `json:"updated"`
+	Skipped int `json:"skipped"`
+	Failed  int `json:"failed"`
+	// Orders lists only the orders that changed or need an admin's attention.
+	Orders []OrderSyncEntryDTO `json:"orders"`
+}
+
+type OrderSyncEntryDTO struct {
+	OrderID     string   `json:"order_id"`
+	OrderNumber string   `json:"order_number"`
+	Changes     []string `json:"changes,omitempty"`
+	Warnings    []string `json:"warnings,omitempty"`
+}
+
 type OrderResponse struct {
 	ID                  string                `json:"id"`
 	OrderNumber         string                `json:"order_number"`

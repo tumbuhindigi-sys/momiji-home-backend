@@ -60,6 +60,10 @@ type shippingDepositShop struct {
 	fulfilled []shopify.CreateFulfillmentV2Input
 }
 
+func (c *shippingDepositShop) FetchOrderFulfillments(context.Context, string) ([]shopify.OrderFulfillmentData, error) {
+	return nil, nil
+}
+
 func (c *shippingDepositShop) FetchFulfillmentOrders(context.Context, string) ([]shopify.FulfillmentOrderData, error) {
 	return c.fos, c.fetchErr
 }

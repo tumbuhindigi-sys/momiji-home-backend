@@ -172,6 +172,123 @@ func (c *clientImpl) FetchFulfillmentOrders(ctx context.Context, shopifyOrderID 
 	return result, nil
 }
 
+// OrderFulfillmentData is a fulfillment (shipment) already created on a Shopify order.
+type OrderFulfillmentData struct {
+	ID              string // gid://shopify/Fulfillment/...
+	Status          string // SUCCESS, CANCELLED, ERROR, FAILURE, OPEN, PENDING
+	DisplayStatus   string // IN_TRANSIT, DELIVERED, ...
+	TrackingNumber  string
+	TrackingURL     string
+	TrackingCompany string
+	LineItems       []OrderFulfillmentLineData
+}
+
+type OrderFulfillmentLineData struct {
+	LineItemID string // gid://shopify/LineItem/...
+	VariantGID string
+	SKU        string
+	Title      string
+	Quantity   int
+}
+
+// FetchOrderFulfillments lists every fulfillment on a Shopify order, with tracking and
+// the order lines each one shipped.
+func (c *clientImpl) FetchOrderFulfillments(ctx context.Context, shopifyOrderID string) ([]OrderFulfillmentData, error) {
+	query := `
+		query($orderId: ID!) {
+		  order(id: $orderId) {
+			fulfillments(first: 50) {
+			  id
+			  status
+			  displayStatus
+			  trackingInfo(first: 1) {
+				number
+				url
+				company
+			  }
+			  fulfillmentLineItems(first: 50) {
+				nodes {
+				  quantity
+				  lineItem {
+					id
+					sku
+					title
+					variant { id }
+				  }
+				}
+			  }
+			}
+		  }
+		}
+	`
+	vars := map[string]interface{}{"orderId": orderGID(shopifyOrderID)}
+
+	resBytes, err := c.QueryAdminGraphQL(ctx, query, vars)
+	if err != nil {
+		return nil, err
+	}
+
+	var res struct {
+		Data struct {
+			Order *struct {
+				Fulfillments []struct {
+					ID            string `json:"id"`
+					Status        string `json:"status"`
+					DisplayStatus string `json:"displayStatus"`
+					TrackingInfo  []struct {
+						Number  string `json:"number"`
+						URL     string `json:"url"`
+						Company string `json:"company"`
+					} `json:"trackingInfo"`
+					FulfillmentLineItems struct {
+						Nodes []struct {
+							Quantity int `json:"quantity"`
+							LineItem struct {
+								ID      string `json:"id"`
+								SKU     string `json:"sku"`
+								Title   string `json:"title"`
+								Variant *struct {
+									ID string `json:"id"`
+								} `json:"variant"`
+							} `json:"lineItem"`
+						} `json:"nodes"`
+					} `json:"fulfillmentLineItems"`
+				} `json:"fulfillments"`
+			} `json:"order"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(resBytes, &res); err != nil {
+		return nil, fmt.Errorf("failed to parse order fulfillments: %w", err)
+	}
+	if res.Data.Order == nil {
+		return nil, fmt.Errorf("shopify order %s not found", shopifyOrderID)
+	}
+
+	out := make([]OrderFulfillmentData, 0, len(res.Data.Order.Fulfillments))
+	for _, f := range res.Data.Order.Fulfillments {
+		fd := OrderFulfillmentData{ID: f.ID, Status: f.Status, DisplayStatus: f.DisplayStatus}
+		if len(f.TrackingInfo) > 0 {
+			fd.TrackingNumber = f.TrackingInfo[0].Number
+			fd.TrackingURL = f.TrackingInfo[0].URL
+			fd.TrackingCompany = f.TrackingInfo[0].Company
+		}
+		for _, n := range f.FulfillmentLineItems.Nodes {
+			line := OrderFulfillmentLineData{
+				LineItemID: n.LineItem.ID,
+				SKU:        n.LineItem.SKU,
+				Title:      n.LineItem.Title,
+				Quantity:   n.Quantity,
+			}
+			if n.LineItem.Variant != nil {
+				line.VariantGID = n.LineItem.Variant.ID
+			}
+			fd.LineItems = append(fd.LineItems, line)
+		}
+		out = append(out, fd)
+	}
+	return out, nil
+}
+
 func (c *clientImpl) CreateFulfillmentV2(ctx context.Context, input CreateFulfillmentV2Input) (*CreateFulfillmentV2Result, error) {
 	var lineItemsByFO []map[string]interface{}
 	for _, fo := range input.LineItemsByFulfillmentOrder {

@@ -205,3 +205,24 @@ func (s *PostgresStore) ListAwaitingOrderEditBalances(ctx context.Context) ([]Pr
 		Find(&shipments).Error
 	return shipments, err
 }
+
+// LinkBalanceLines records product lines that replaced deposit lines outside the app's
+// balance-edit flow (a manual order edit in Shopify admin). Lines already linked are left
+// as they are. Returns how many rows were added.
+func (s *PostgresStore) LinkBalanceLines(ctx context.Context, lines []PreorderBalanceLine) (int, error) {
+	added := 0
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for i := range lines {
+			res := tx.Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "shopify_line_item_id"}},
+				DoNothing: true,
+			}).Create(&lines[i])
+			if res.Error != nil {
+				return res.Error
+			}
+			added += int(res.RowsAffected)
+		}
+		return nil
+	})
+	return added, err
+}

@@ -188,6 +188,10 @@ func (c *recordingManualShopClient) GetVariantsInventory(context.Context, []stri
 	return nil, nil
 }
 func (c *recordingManualShopClient) CreateFulfillment(context.Context, string) error { return nil }
+func (c *recordingManualShopClient) FetchOrderFulfillments(context.Context, string) ([]shopify.OrderFulfillmentData, error) {
+	return nil, nil
+}
+
 func (c *recordingManualShopClient) FetchFulfillmentOrders(context.Context, string) ([]shopify.FulfillmentOrderData, error) {
 	return nil, nil
 }
